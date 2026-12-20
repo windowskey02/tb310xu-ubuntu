@@ -230,6 +230,15 @@ EOF
 cleanup
 trap - EXIT
 
+# Strip build-only logs/caches. debootstrap's bootstrap.log records the host
+# build path; none of these belong in a distributed image.
+rm -f "$ROOTFS"/var/log/bootstrap.log \
+	"$ROOTFS"/var/log/apt/history.log "$ROOTFS"/var/log/apt/term.log \
+	"$ROOTFS"/var/log/apt/eipp.log.xz "$ROOTFS"/var/log/dpkg.log \
+	"$ROOTFS"/var/log/alternatives.log "$ROOTFS"/var/log/fontconfig.log
+rm -rf "$ROOTFS"/var/log/apt "$ROOTFS"/var/log/dist-upgrade \
+	"$ROOTFS"/root/.cache "$ROOTFS"/root/.ssh "$ROOTFS"/home/tb310xu/.cache
+
 echo "=== [4/5] Create tar.gz archive ==="
 tar -C "$ROOTFS" --numeric-owner -czf "$OUT_TAR" .
 
