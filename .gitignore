@@ -1,0 +1,15 @@
+# Build outputs and local device/vendor inputs
+out/
+vendor/
+
+# Binary outputs built from included sources
+bin/busybox
+bin/lpmap
+bin/__pycache__/
+rootfs-overlay/usr/local/sbin/tb310xu-mdinit
+__pycache__/
+*.pyc
+
+# Local logs and backups
+*.log
+ag-backup/

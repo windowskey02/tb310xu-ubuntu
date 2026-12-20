@@ -1,0 +1,124 @@
+diff -ruN a/src/ipa/libipa/camera_sensor_helper.cpp b/src/ipa/libipa/camera_sensor_helper.cpp
+--- a/src/ipa/libipa/camera_sensor_helper.cpp	2026-12-20 15:32:19.943594503 +0200
++++ b/src/ipa/libipa/camera_sensor_helper.cpp	2026-12-20 15:23:47.607969332 +0200
+@@ -802,6 +802,34 @@
+ };
+ REGISTER_CAMERA_SENSOR_HELPER("s5k4hayx", CameraSensorHelperS5k4hayx)
+ 
++class CameraSensorHelperS5k4h7yx : public CameraSensorHelper
++{
++public:
++	CameraSensorHelperS5k4h7yx()
++	{
++		/* Pedestal 64 at 10 bits (dark frames read 65). */
++		blackLevel_ = 4096;
++		/* analogue_gain_code_global (0x0204): 32 = 1x, linear. */
++		gain_ = AnalogueGainLinear{ 1, 0, 0, 32 };
++	}
++};
++REGISTER_CAMERA_SENSOR_HELPER("s5k4h7yx", CameraSensorHelperS5k4h7yx)
++
++class CameraSensorHelperSc202cs : public CameraSensorHelper
++{
++public:
++	CameraSensorHelperSc202cs()
++	{
++		/*
++		 * Pedestal 64 at 10 bits; the kernel driver's gain control
++		 * is 1024 at 1x, linear.
++		 */
++		blackLevel_ = 4096;
++		gain_ = AnalogueGainLinear{ 1, 0, 0, 1024 };
++	}
++};
++REGISTER_CAMERA_SENSOR_HELPER("sc202cs", CameraSensorHelperSc202cs)
++
+ class CameraSensorHelperS5kjn1 : public CameraSensorHelper
+ {
+ public:
+diff -ruN a/src/ipa/simple/data/meson.build b/src/ipa/simple/data/meson.build
+--- a/src/ipa/simple/data/meson.build	2026-12-20 15:32:19.943715218 +0200
++++ b/src/ipa/simple/data/meson.build	2026-12-20 15:23:47.618503736 +0200
+@@ -2,7 +2,9 @@
+ 
+ conf_files = files([
+     's5k4hayx.yaml',
++    's5k4h7yx.yaml',
+     's5kjn1.yaml',
++    'sc202cs.yaml',
+     'uncalibrated.yaml',
+ ])
+ 
+diff -ruN a/src/ipa/simple/data/s5k4h7yx.yaml b/src/ipa/simple/data/s5k4h7yx.yaml
+--- a/src/ipa/simple/data/s5k4h7yx.yaml	1970-01-01 02:00:00.000000000 +0200
++++ b/src/ipa/simple/data/s5k4h7yx.yaml	2026-12-20 15:23:47.624558761 +0200
+@@ -0,0 +1,14 @@
++# SPDX-License-Identifier: CC0-1.0
++%YAML 1.1
++---
++# Samsung S5K4H7YX (the TB310XU's rear camera) on the soft ISP. Not
++# calibrated: the black level is the sensor's pedestal (64 at 10 bits,
++# 4096 in 16 bits); white balance is grey world; no colour matrix yet.
++version: 1
++algorithms:
++  - BlackLevel:
++      blackLevel: 4096
++  - Awb:
++  - Adjust:
++  - Agc:
++...
+diff -ruN a/src/ipa/simple/data/sc202cs.yaml b/src/ipa/simple/data/sc202cs.yaml
+--- a/src/ipa/simple/data/sc202cs.yaml	1970-01-01 02:00:00.000000000 +0200
++++ b/src/ipa/simple/data/sc202cs.yaml	2026-12-20 15:23:47.629503738 +0200
+@@ -0,0 +1,14 @@
++# SPDX-License-Identifier: CC0-1.0
++%YAML 1.1
++---
++# SmartSens SC202CS (the TB310XU's front camera) on the soft ISP. Not
++# calibrated: the black level is the sensor's pedestal (64 at 10 bits,
++# 4096 in 16 bits); white balance is grey world; no colour matrix yet.
++version: 1
++algorithms:
++  - BlackLevel:
++      blackLevel: 4096
++  - Awb:
++  - Adjust:
++  - Agc:
++...
+diff -ruN a/src/libcamera/sensor/camera_sensor_properties.cpp b/src/libcamera/sensor/camera_sensor_properties.cpp
+--- a/src/libcamera/sensor/camera_sensor_properties.cpp	2026-12-20 15:32:19.946013927 +0200
++++ b/src/libcamera/sensor/camera_sensor_properties.cpp	2026-12-20 15:23:47.614685226 +0200
+@@ -545,6 +545,33 @@
+ 				.hblankDelay = 2
+ 			},
+ 		} },
++		{ "s5k4h7yx", {
++			/* Samsung ISOCELL 4H7, 8 Mpixel, 1.12 um */
++			.unitCellSize = { 1120, 1120 },
++			/* the driver's menu: disabled, colour bars */
++			.testPatternModes = {
++				{ controls::draft::TestPatternModeOff, 0 },
++				{ controls::draft::TestPatternModeColorBars, 1 },
++			},
++			/* SMIA exposure (0x0202) and gain (0x0204), no group hold */
++			.sensorDelays = {
++				.exposureDelay = 2,
++				.gainDelay = 2,
++				.vblankDelay = 2,
++				.hblankDelay = 2
++			},
++		} },
++		{ "sc202cs", {
++			/* SmartSens SC202CS, 2 Mpixel, 1.75 um */
++			.unitCellSize = { 1750, 1750 },
++			.testPatternModes = { },
++			.sensorDelays = {
++				.exposureDelay = 2,
++				.gainDelay = 2,
++				.vblankDelay = 2,
++				.hblankDelay = 2
++			},
++		} },
+ 		{ "vd55g1", {
+ 			.unitCellSize = { 2160, 2160 },
+ 			.testPatternModes = {

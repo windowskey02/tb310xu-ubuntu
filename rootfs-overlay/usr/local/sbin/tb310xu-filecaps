@@ -1,0 +1,22 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Restore file capabilities that a non-root image build cannot set.  The
+# Ubuntu package postinsts call setcap, which needs CAP_SETFCAP on the build
+# host; our sandboxed build cannot grant that, but the same setcap calls can
+# run as root at boot.  This is a no-op (or harmless) on an image built as root.
+SETCAP=/usr/sbin/setcap
+[ -x "$SETCAP" ] || exit 0
+
+setcap_for() {
+	[ -e "$2" ] || return 0
+	if "$SETCAP" "$1" "$2" 2>/dev/null; then
+		# The gstreamer postinst falls back to setuid when setcap fails;
+		# keep the helper non-setuid once the capabilities are in place.
+		chmod u-s "$2" 2>/dev/null || true
+	fi
+}
+
+setcap_for cap_net_raw+ep /usr/bin/ping
+setcap_for cap_net_bind_service,cap_net_admin,cap_sys_nice+ep \
+	/usr/lib/aarch64-linux-gnu/gstreamer1.0/gstreamer-1.0/gst-ptp-helper
+exit 0

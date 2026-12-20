@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Unit]
+Description=Resize root ext4 filesystem to fill userdata partition
+After=local-fs.target systemd-remount-fs.service
+ConditionPathExists=!/var/lib/tb310xu-resized
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'resize2fs "$(findmnt -n -o SOURCE /)" && touch /var/lib/tb310xu-resized'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

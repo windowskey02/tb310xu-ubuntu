@@ -1,0 +1,32 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+set -eu
+B=/var/lib/tb310xu-md
+[ -e "$B/.seeded" ] && exit 0
+T=$B.new
+rm -rf "$T"
+mkdir -p "$T/nvdata" "$T/data/mdlpm" "$T/data/vendor_de_md" "$T/data/log"
+M=$(mktemp -d)
+mount -o ro,nodev,nosuid,noexec,noload /dev/disk/by-partlabel/nvdata "$M"
+[ -d "$M/md" ] && cp -a "$M/md" "$T/nvdata/"
+[ -d "$M/md_cmn" ] && cp -a "$M/md_cmn" "$T/nvdata/"
+umount "$M"
+for p in protect1:protect_f protect2:protect_s nvcfg:nvcfg; do
+    part=${p%%:*}
+    dst=${p##*:}
+    if [ -e "/dev/disk/by-partlabel/$part" ]; then
+        mount -o ro,nodev,nosuid,noexec,noload "/dev/disk/by-partlabel/$part" "$M"
+        if [ "$part" = nvcfg ]; then
+            cp -a "$M" "$T/nvcfg" && rm -rf "$T/nvcfg/lost+found"
+        elif [ -d "$M/md" ]; then
+            cp -a "$M/md" "$T/$dst"
+        fi
+        umount "$M"
+    fi
+done
+rmdir "$M"
+chown -R 0:0 "$T"
+chmod 700 "$T"
+touch "$T/.seeded"
+rm -rf "$B" && mv "$T" "$B"
+echo "tb310xu-modem-seed: seeded $B"

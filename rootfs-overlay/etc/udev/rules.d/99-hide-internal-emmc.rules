@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Hide internal Android/firmware eMMC partitions from GNOME/udisks2 sidebar.
+# Keep Ubuntu rootfs (mmcblk0p48), SD card (mmcblk1*), and USB OTG drives visible.
+SUBSYSTEM=="block", KERNEL=="mmcblk0p*", KERNEL!="mmcblk0p48", ENV{UDISKS_IGNORE}="1"
+SUBSYSTEM=="block", KERNEL=="mmcblk0boot*", ENV{UDISKS_IGNORE}="1"
+SUBSYSTEM=="block", KERNEL=="zram*", ENV{UDISKS_IGNORE}="1"

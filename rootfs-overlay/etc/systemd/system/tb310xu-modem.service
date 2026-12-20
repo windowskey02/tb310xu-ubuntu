@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Unit]
+Description=TB310XU MD1 LTE modem (tb310xu-mdinit)
+After=local-fs.target
+ConditionPathExists=/dev/ccci_fs
+
+[Service]
+ExecStartPre=/usr/local/sbin/tb310xu-modem-seed
+ExecStart=/usr/local/sbin/tb310xu-mdinit -r /var/lib/tb310xu-md
+Restart=no
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target

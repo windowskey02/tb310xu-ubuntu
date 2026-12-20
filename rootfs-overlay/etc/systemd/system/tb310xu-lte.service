@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Unit]
+Description=Bring up TB310XU LTE data
+After=tb310xu-modem.service network.target
+Wants=tb310xu-modem.service
+ConditionPathExists=/dev/ccci_fs
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tb310xu-lte-up
+RemainAfterExit=yes
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target

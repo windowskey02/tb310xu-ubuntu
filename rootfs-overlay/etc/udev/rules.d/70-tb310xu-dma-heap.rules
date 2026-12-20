@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# libcamera's software ISP takes its output buffers from the dma-buf system
+# heap. Without access the user's PipeWire gets cameras with raw formats only,
+# which GNOME Snapshot cannot show. Give the seat's user and the video group
+# the system heap, like the camera devices.
+SUBSYSTEM=="dma_heap", KERNEL=="system", GROUP="video", MODE="0660", TAG+="uaccess"

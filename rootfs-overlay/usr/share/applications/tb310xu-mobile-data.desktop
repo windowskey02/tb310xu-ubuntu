@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Desktop Entry]
+Type=Application
+Name=Mobile Data (LTE)
+Comment=Toggle the TB310XU cellular data connection
+Exec=/usr/local/bin/tb310xu-lte-toggle
+Icon=network-cellular-4g-symbolic
+Terminal=false
+Categories=Network;

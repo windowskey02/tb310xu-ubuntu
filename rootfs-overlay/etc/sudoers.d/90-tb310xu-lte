@@ -1,0 +1,1 @@
+tb310xu ALL=(root) NOPASSWD: /usr/local/sbin/tb310xu-lte

@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# The image used to pre-create the ubuntu account with the board groups.
+# With the first-boot account instead, add those groups to normal users when
+# an account or its password changes, and once at boot. On a single-user
+# system also make sure the first account is an administrator.
+[Unit]
+Description=Add TB310XU device groups to local users
+After=local-fs.target
+Before=display-manager.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tb310xu-first-user
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# The new-user GNOME Initial Setup wizard creates the account and applies the
+# system-wide settings. Ubuntu's existing-user flow would then run again at
+# the account's first login. Let it copy those settings into the new home
+# (gnome-initial-setup-copy-worker), then mark it done before the first-login
+# service starts.
+[Unit]
+Description=Mark GNOME Initial Setup as done for the TB310XU image
+BindsTo=gnome-session.target
+After=gnome-session.target gnome-initial-setup-copy-worker.service
+Before=gnome-initial-setup-first-login.service
+ConditionUser=!@system
+ConditionEnvironment=XDG_SESSION_CLASS=user
+ConditionPathExists=!%E/gnome-initial-setup-done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tb310xu-first-login-done
+
+[Install]
+WantedBy=gnome-session.target

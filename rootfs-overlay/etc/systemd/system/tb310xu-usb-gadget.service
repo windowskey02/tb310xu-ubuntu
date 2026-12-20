@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Unit]
+Description=TB310XU USB Gadget (RNDIS 172.16.42.1 + ACM serial)
+After=local-fs.target
+Before=ssh.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/tb310xu-usb-gadget.sh
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

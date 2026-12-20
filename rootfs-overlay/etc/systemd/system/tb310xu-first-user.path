@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# gnome-initial-setup creates the account and then sets its password.
+[Unit]
+Description=Watch for TB310XU account/password changes
+
+[Path]
+PathChanged=/etc/passwd
+PathChanged=/etc/shadow
+
+[Install]
+WantedBy=multi-user.target

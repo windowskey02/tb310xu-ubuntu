@@ -1,0 +1,29 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Idempotent. A normal account gets the hardware groups the old pre-created
+# ubuntu account had. If there is exactly one normal account, also ensure it
+# is in sudo (GNOME Initial Setup normally makes the first account an
+# administrator already; this covers older images). Later accounts are not
+# made administrators here.
+set -u
+
+users=$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/ { print $1 }')
+count=$(printf '%s\n' "$users" | grep -c . || true)
+
+for u in $users; do
+	# Wait until gnome-initial-setup has set the password; the path unit
+	# retriggers on /etc/shadow.
+	[ "$(passwd -S "$u" 2>/dev/null | awk '{ print $2 }')" = "P" ] || continue
+
+	groups="video audio input plugdev netdev dialout render bluetooth"
+	[ "$count" = "1" ] && groups="$groups sudo"
+
+	for g in $groups; do
+		getent group "$g" >/dev/null 2>&1 || continue
+		if ! id -nG "$u" | tr ' ' '\n' | grep -qx "$g"; then
+			usermod -a -G "$g" "$u"
+		fi
+	done
+done
+exit 0

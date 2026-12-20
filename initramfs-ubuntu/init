@@ -1,0 +1,74 @@
+#!/bin/busybox sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Lenovo Tab M9 (TB310XU) - Ubuntu 24.04 (Noble) ARM64 boot initramfs
+# Mounts userdata (/dev/mmcblk0p48) and switch_roots into systemd.
+# Falls back to USB RNDIS (172.16.42.1 telnet) + ACM (ttyGS0) rescue shell if mount fails.
+
+/bin/busybox --install -s /bin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev 2>/dev/null || true
+mkdir -p /dev/pts /tmp /var/run /newroot
+mount -t devpts devpts /dev/pts
+
+exec >/dev/tty0 2>&1
+say() {
+	echo "TB310XU: $*"
+	echo "<6>TB310XU: $*" >/dev/kmsg 2>/dev/null || true
+}
+
+rescue_shell() {
+	say "=== RESCUE SHELL: $* ==="
+	CFS=/sys/kernel/config
+	mount -t configfs configfs "$CFS" 2>/dev/null || true
+	G="$CFS/usb_gadget/g1"
+	mkdir -p "$G/strings/0x409" "$G/functions/rndis.usb0" "$G/functions/acm.gs0" "$G/configs/c.1/strings/0x409"
+	echo 0x1d6b > "$G/idVendor"
+	echo 0x0104 > "$G/idProduct"
+	echo "Lenovo" > "$G/strings/0x409/manufacturer"
+	echo "TB310XU (Rescue)" > "$G/strings/0x409/product"
+	echo "RNDIS + ACM" > "$G/configs/c.1/strings/0x409/configuration"
+	echo 02:00:00:31:00:01 > "$G/functions/rndis.usb0/dev_addr"
+	echo 02:00:00:31:00:10 > "$G/functions/rndis.usb0/host_addr"
+	ln -s "$G/functions/rndis.usb0" "$G/configs/c.1/" 2>/dev/null || true
+	ln -s "$G/functions/acm.gs0" "$G/configs/c.1/" 2>/dev/null || true
+	UDC=$(ls /sys/class/udc 2>/dev/null | head -n1)
+	if [ -n "$UDC" ] && echo "$UDC" > "$G/UDC" 2>/dev/null; then
+		IF=$(cat "$G/functions/rndis.usb0/ifname")
+		ip link set lo up
+		ip link set "$IF" up
+		ip addr add 172.16.42.1/24 dev "$IF"
+		printf 'start 172.16.42.100\nend 172.16.42.120\ninterface %s\nmax_leases 4\nlease_file /tmp/udhcpd.leases\n' "$IF" > /tmp/udhcpd.conf
+		touch /tmp/udhcpd.leases
+		udhcpd /tmp/udhcpd.conf
+		telnetd -b 172.16.42.1 -l /bin/sh
+		setsid sh -c 'exec getty -n -l /bin/sh 115200 ttyGS0' &
+		say "Rescue USB ready: telnet 172.16.42.1 / /dev/ttyACM0"
+	fi
+	exec /bin/sh
+}
+
+say "Booting Ubuntu 24.04 (Noble) on TB310XU - kernel $(uname -r)"
+
+# Wait up to 10s for /dev/mmcblk0p48 (userdata)
+n=0
+while [ ! -b /dev/mmcblk0p48 ] && [ "$n" -lt 100 ]; do
+	sleep 0.1
+	n=$((n + 1))
+done
+[ -b /dev/mmcblk0p48 ] || rescue_shell "/dev/mmcblk0p48 not found"
+
+# Mount ext4 read-write (or ro fallback if caller passes ro)
+if ! mount -t ext4 -o rw,noatime /dev/mmcblk0p48 /newroot; then
+	rescue_shell "Failed to mount /dev/mmcblk0p48 as ext4"
+fi
+
+[ -x /newroot/sbin/init ] || rescue_shell "/sbin/init missing on /dev/mmcblk0p48"
+
+say "Switching root to Ubuntu 24.04..."
+umount /dev/pts 2>/dev/null || true
+mount --move /dev /newroot/dev
+mount --move /proc /newroot/proc
+mount --move /sys /newroot/sys
+exec switch_root /newroot /sbin/init
+rescue_shell "switch_root failed"

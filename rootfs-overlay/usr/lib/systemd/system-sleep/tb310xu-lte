@@ -1,0 +1,9 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Re-establish LTE data after resume.
+case "$1" in
+post)
+	/usr/local/sbin/tb310xu-lte-up >/dev/null 2>&1 &
+	;;
+esac
+exit 0

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Unit]
+Description=Configure TB310XU ALSA routing for dual AW88166 stereo speakers
+After=sound.target local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tb310xu-audio-init.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

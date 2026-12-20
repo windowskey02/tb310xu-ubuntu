@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Unit]
+Description=Enable TB310XU CONNSYS Wi-Fi and Bluetooth
+After=local-fs.target sys-kernel-debug.mount
+Before=NetworkManager.service bluetooth.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'mountpoint -q /sys/kernel/debug || mount -t debugfs none /sys/kernel/debug; echo 1 > /sys/kernel/debug/18000000.connsys/wifi; echo 1 > /sys/kernel/debug/18000000.connsys/bt'
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,8 @@
+{
+  "uuid": "tb310xu-lte@tb310xu.local",
+  "name": "TB310XU Mobile Data",
+  "description": "Toggle the TB310XU LTE data connection from the quick settings menu",
+  "shell-version": ["46"],
+  "session-modes": ["user"],
+  "version": 1
+}

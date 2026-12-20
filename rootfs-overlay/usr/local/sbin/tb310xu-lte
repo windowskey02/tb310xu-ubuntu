@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+import os, re, select, subprocess, sys, time
+
+DEV = "/dev/ttyC0"
+APN_FILE = "/etc/tb310xu-lte.apn"
+RUN_STATE = "/run/tb310xu-lte.state"
+
+def get_apn():
+    if os.path.exists(APN_FILE):
+        return open(APN_FILE).read().strip() or "internet"
+    return "internet"
+
+def get_iface():
+    out = subprocess.check_output(["ip", "-o", "link", "show"]).decode()
+    ifaces = re.findall(r": (ccmni\d+):", out)
+    if not ifaces:
+        return None
+    # Use the highest-numbered ccmni if a stale deferred probe existed
+    return sorted(ifaces)[-1]
+
+def at(fd, cmd, wait=0.5, timeout=2.5):
+    os.write(fd, (cmd + "\r\n").encode())
+    time.sleep(wait)
+    out = b""
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([fd], [], [], 0.2)
+        if r:
+            try:
+                out += os.read(fd, 4096)
+            except BlockingIOError:
+                pass
+        elif out:
+            break
+    return out.decode(errors="replace")
+
+def read_state():
+    try:
+        parts = open(RUN_STATE).read().split()
+        if len(parts) >= 2:
+            return parts[0], parts[1], parts[2] if len(parts) > 2 else "1400"
+    except OSError:
+        pass
+    return None
+
+def host_up(iface, ip, mtu):
+    subprocess.run(["ip", "link", "set", iface, "mtu", mtu, "up"], check=True)
+    subprocess.run(["ip", "addr", "flush", "dev", iface], check=True)
+    subprocess.run(["ip", "addr", "add", f"{ip}/32", "dev", iface], check=True)
+    # Add low-priority default route (metric 700) so Wi-Fi stays preferred when connected
+    subprocess.run(["ip", "route", "replace", "default", "dev", iface, "metric", "700"], check=True)
+
+def cmd_status():
+    iface = get_iface()
+    if not iface:
+        print("off")
+        return 1
+    out = subprocess.check_output(["ip", "-4", "-o", "addr", "show", "dev", iface]).decode().strip()
+    if out:
+        ip = re.search(r"inet ([0-9.]+)", out)
+        print("on" + (f" {ip.group(1)}" if ip else ""))
+        return 0
+    print("off")
+    return 1
+
+def cmd_up():
+    iface = get_iface()
+    if not iface:
+        print("No ccmni interface", file=sys.stderr)
+        return 1
+
+    # Fast path after a host-side 'down': bring the interface back up with
+    # the address/context the modem already activated.
+    state = read_state()
+    if state and state[0] == iface:
+        try:
+            host_up(iface, state[1], state[2])
+            print(f"on {state[1]}")
+            return 0
+        except subprocess.CalledProcessError:
+            pass
+
+    apn = get_apn()
+    fd = os.open(DEV, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+    try:
+        cfun = at(fd, "AT+CFUN?", 0.3)
+        if "+CFUN: 1" not in cfun:
+            at(fd, "AT+CFUN=1", 3.0, 4.0)
+        at(fd, "AT+EDALLOW=1", 0.3)
+        at(fd, f"AT+CGDCONT=1,\"IP\",\"{apn}\"", 0.4)
+        act = at(fd, "AT+CGACT=1,1", 2.0, 4.0)
+        rdp = at(fd, "AT+CGCONTRDP=1", 0.6, 2.0)
+        m_ip = re.search(r"\+EIF: \d+, ifup, \d+, ([0-9.]+)", act)
+        if not m_ip:
+            m_ip = re.search(r"\+CGCONTRDP: \d+,\d+,\"[^\"]*\",\"([0-9.]+)", rdp)
+        m_mtu = re.search(r"\+EIF: \d+, mtu, (\d+)", act)
+        mtu = m_mtu.group(1) if m_mtu else "1400"
+        if not m_ip:
+            print("Failed to get IP from modem", file=sys.stderr)
+            return 1
+        ip = m_ip.group(1)
+    finally:
+        os.close(fd)
+
+    host_up(iface, ip, mtu)
+    open(RUN_STATE, "w").write(f"{iface} {ip} {mtu}\n")
+    print(f"on {ip}")
+    return 0
+
+def cmd_down():
+    iface = get_iface()
+    if iface:
+        subprocess.run(["ip", "route", "del", "default", "dev", iface], stderr=subprocess.DEVNULL)
+        subprocess.run(["ip", "addr", "flush", "dev", iface], stderr=subprocess.DEVNULL)
+        subprocess.run(["ip", "link", "set", iface, "down"], stderr=subprocess.DEVNULL)
+    # Keep RUN_STATE: the modem keeps its PDP context, and 'up' restores the
+    # host interface from it. Re-activating via AT+CGACT=0/1 wedges the MT6768
+    # data path until the modem is restarted.
+    print("off")
+    return 0
+
+action = sys.argv[1] if len(sys.argv) > 1 else "status"
+if action == "up":
+    sys.exit(cmd_up())
+elif action == "down":
+    sys.exit(cmd_down())
+elif action == "toggle":
+    sys.exit(cmd_down() if cmd_status() == 0 else cmd_up())
+else:
+    sys.exit(cmd_status())

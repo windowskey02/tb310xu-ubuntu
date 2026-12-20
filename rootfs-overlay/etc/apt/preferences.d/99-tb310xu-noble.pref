@@ -1,0 +1,5 @@
+# No snap-only packages: the browser is the native Firefox from
+# packages.mozilla.org (see mozilla.list and the mozilla preference file).
+Package: snapd firefox* thunderbird*
+Pin: release o=Ubuntu
+Pin-Priority: -1

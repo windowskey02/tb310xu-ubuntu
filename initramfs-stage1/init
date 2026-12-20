@@ -1,0 +1,92 @@
+#!/bin/busybox sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Lenovo Tab M9 (TB310XU) mainline Linux 7.3 - Stage 1 bring-up initramfs
+# Read-only eMMC probe + on-screen report + ramoops + USB RNDIS/ACM root shell.
+
+/bin/busybox --install -s /bin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev 2>/dev/null || true
+mkdir -p /dev/pts /tmp /var/run
+mount -t devpts devpts /dev/pts
+
+# Send output to BOTH framebuffer console and kernel log (ramoops)
+exec >/dev/tty0 2>&1
+say() {
+	echo "TB310XU: $*"
+	echo "<6>TB310XU: $*" >/dev/kmsg 2>/dev/null || true
+}
+
+say "=========================================="
+say " Lenovo Tab M9 (TB310XU) Mainline Linux"
+say " Kernel: $(uname -r)"
+say "=========================================="
+say "CPUs online: $(cat /sys/devices/system/cpu/online)"
+say "$(grep '^MemTotal:' /proc/meminfo)"
+say "$(grep '^MemAvailable:' /proc/meminfo)"
+
+# Wait up to 10s for eMMC (MSDC0)
+n=0
+while [ ! -e /sys/class/block/mmcblk0 ] && [ "$n" -lt 100 ]; do
+	sleep 0.1
+	n=$((n + 1))
+done
+if [ -e /sys/class/block/mmcblk0 ]; then
+	SZ=$(cat /sys/class/block/mmcblk0/size)
+	PARTS=$(ls -d /sys/class/block/mmcblk0p* 2>/dev/null | wc -l)
+	say "eMMC mmcblk0: $SZ sectors ($((SZ / 2048)) MiB), $PARTS partitions"
+	mkdir -p /dev/block/by-name
+	for d in /sys/class/block/mmcblk0p*; do
+		name=$(sed -n 's/^PARTNAME=//p' "$d/uevent")
+		[ -n "$name" ] && ln -sf "/dev/${d##*/}" "/dev/block/by-name/$name"
+	done
+else
+	say "eMMC mmcblk0: NOT DETECTED"
+fi
+
+# Bring up USB gadget: RNDIS (172.16.42.1) + ACM serial (ttyGS0)
+CFS=/sys/kernel/config
+mount -t configfs configfs "$CFS" 2>/dev/null || true
+G="$CFS/usb_gadget/g1"
+mkdir -p "$G/strings/0x409" "$G/functions/rndis.usb0" "$G/functions/acm.gs0" "$G/configs/c.1/strings/0x409"
+echo 0x1d6b > "$G/idVendor"
+echo 0x0104 > "$G/idProduct"
+echo "Lenovo" > "$G/strings/0x409/manufacturer"
+echo "TB310XU (Mainline Linux 7.3)" > "$G/strings/0x409/product"
+echo "RNDIS + ACM" > "$G/configs/c.1/strings/0x409/configuration"
+echo 02:00:00:31:00:01 > "$G/functions/rndis.usb0/dev_addr"
+echo 02:00:00:31:00:10 > "$G/functions/rndis.usb0/host_addr"
+ln -s "$G/functions/rndis.usb0" "$G/configs/c.1/"
+ln -s "$G/functions/acm.gs0" "$G/configs/c.1/"
+
+UDC=$(ls /sys/class/udc 2>/dev/null | head -n1)
+say "USB UDC: ${UDC:-none}"
+if [ -n "$UDC" ] && echo "$UDC" > "$G/UDC" 2>/dev/null; then
+	IF=$(cat "$G/functions/rndis.usb0/ifname")
+	ip link set lo up
+	ip link set "$IF" up
+	ip addr add 172.16.42.1/24 dev "$IF"
+	printf 'start 172.16.42.100\nend 172.16.42.120\ninterface %s\nmax_leases 4\nlease_file /tmp/udhcpd.leases\n' "$IF" > /tmp/udhcpd.conf
+	touch /tmp/udhcpd.leases
+	udhcpd /tmp/udhcpd.conf
+	telnetd -b 172.16.42.1 -l /bin/sh
+	setsid sh -c 'exec getty -n -l /bin/sh 115200 ttyGS0' &
+	say "USB OK: $IF at 172.16.42.1 (telnet + ttyGS0 shell)"
+else
+	say "USB gadget FAILED"
+fi
+
+say "Input devices:"
+grep '^N: Name=' /proc/bus/input/devices 2>/dev/null | while read -r line; do
+	say "  $line"
+done
+
+say "=== Stage 1 ready (safe, read-only) ==="
+say "Reboot back to Android via: telnet 172.16.42.1 -> reboot -f"
+say "Or hold Power button ~10s to force reset."
+
+for t in 5 20 60; do
+	sleep "$t"
+	[ -n "$UDC" ] && say "udc $UDC state: $(cat "/sys/class/udc/$UDC/state" 2>/dev/null)"
+done
+while :; do sleep 3600; done

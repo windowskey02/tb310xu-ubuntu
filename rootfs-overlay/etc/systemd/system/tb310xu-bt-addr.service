@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Unit]
+Description=Configure TB310XU CONNSYS Bluetooth factory address
+Requires=tb310xu-connsys.service bluetooth.service
+After=tb310xu-connsys.service bluetooth.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/tb310xu-bt-addr.sh
+
+[Install]
+WantedBy=multi-user.target

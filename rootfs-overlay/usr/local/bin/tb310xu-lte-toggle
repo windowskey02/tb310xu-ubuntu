@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Toggle TB310XU mobile data from the desktop.
+if tb310xu-lte status >/dev/null 2>&1; then
+	sudo -n /usr/local/sbin/tb310xu-lte down >/dev/null 2>&1
+	msg="Mobile data off"
+else
+	sudo -n /usr/local/sbin/tb310xu-lte up >/dev/null 2>&1
+	msg="Mobile data on"
+fi
+notify-send "TB310XU" "$msg" 2>/dev/null || true

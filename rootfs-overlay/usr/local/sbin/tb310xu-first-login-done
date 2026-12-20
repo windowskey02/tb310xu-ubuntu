@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Adapted from the SM-A137F Ubuntu port's a13-first-run/gis-done.
+# Write the marks gnome-initial-setup itself writes when its existing-user
+# flow has been completed, so Ubuntu's duplicate first-login flow does not
+# open on the account created by the first-boot wizard.
+set -u
+
+c=${XDG_CONFIG_HOME:-$HOME/.config}
+v=$(. /etc/os-release && echo "${VERSION_ID:-}")
+
+mkdir -p "$c/gnome-initial-setup" || exit 0
+[ -e "$c/gnome-initial-setup-done" ] || printf yes > "$c/gnome-initial-setup-done"
+[ -z "$v" ] || : >> "$c/gnome-initial-setup/upgrade-$v-done"
+exit 0
