@@ -6,6 +6,24 @@ Rootfs: Ubuntu 24.04 (noble), GNOME on gdm3, 8 GiB ext4 (label `ubuntu`)
 Build: `sudo ./build-ubuntu-noble.sh` (see `README.md`)
 Access: tablet screen (gdm3 login), or SSH at `172.16.42.1` over USB gadget
 
+**Final validated image (2026-12-21)**
+
+- Kernel: `7.3.0-tb310xu+` #25, source commit `337f3a4dcdf30fcfe9a8d306a3ae472b243cef7a`
+- Boot image: `boot_tb310xu_noble_avb.img`
+  (`sha256 5a4746ce0786ce2d8df9b540ef53eb2d93afcfa97b58254f5946149476a6dd2a`)
+- Rootfs: `ubuntu-24.04-noble-tb310xu.ext4`
+  (`sha256 68b777447bf3444dc291e410178c55e0a0df344742a5256891da5415640aed9d`)
+- Flashed on the tablet with a device-side flash initramfs from the microSD
+  card (boot_a and userdata), then booted and exercised over SSH.
+- Verified on the final boot: Ubuntu 24.04 rootfs on `/dev/mmcblk0p48`
+  resized to 48 GiB, gdm3 and the GNOME extension ACTIVE, zram0 2 GiB LZ4
+  swap active with no zram dmesg errors, `systemctl --failed` empty, LTE
+  `status`/`down`/`up` (host-only down, IP restored), ping and HTTPS 200.
+- Offline image scan: no host build path, no Wi-Fi profiles, no SSH host
+  keys, no `bt_nvram.bin`, no root login, no personal files, all nine
+  firmware files present including the tested 75348-byte
+  `focaltech/ft8201ab_tm.bin`.
+
 **Image defaults**
 
 | Item | Value |
@@ -28,32 +46,32 @@ Use this as the short list for the XDA post. Detailed steps are below.
 
 | # | Area | What to confirm | Result |
 |---|------|-----------------|--------|
-| 1 | Boot / login | gdm3 login as `tb310xu` / `ubuntu`, then GNOME desktop. | |
-| 2 | Display / touch | 800x1340 panel, backlight, touch, multitouch, buttons. | |
-| 3 | Audio | Stereo speakers, mic, wired headset, audio after reboot. | |
-| 4 | Wi-Fi | 2.4 + 5 GHz connect, usable throughput, reconnect after reboot. | |
-| 5 | Bluetooth | Non-placeholder address, BLE + classic pairing, headset/keyboard. | |
-| 6 | Cellular | `ccmni` appears, `tb310xu-lte up` gets an IP, web page over mobile data. | |
-| 7 | Suspend / resume | Power-key suspend, wake, 20-cycle loop clean. | |
-| 8 | Storage | `df -h /` fills userdata after first boot; SD card read/write. | |
-| 9 | USB | Gadget enumerates RNDIS + ACM; OTG host keyboard/USB drive. | |
-| 10 | Cameras (raw) | Both sensors probe; rear/front raw V4L2 captures. | |
-| 11 | Cameras (app) | GNOME Snapshot lists both cameras and previews. | |
-| 12 | Desktop apps | Firefox, Files, Text Editor, VLC, Settings, GNOME Software. | |
-| 13 | Power / battery | Battery % and charging correct; 30-min load test survives. | |
-| 14 | Stability | 5 clean reboots; `systemctl --failed` and `journalctl -p err` clean. | |
-| 15 | Image hygiene | No Wi-Fi passwords, host keys, BT NVRAM or personal data in image. | |
+| 1 | Boot / login | gdm3 login as `tb310xu` / `ubuntu`, then GNOME desktop. | Pass (final image, SSH + desktop confirmed) |
+| 2 | Display / touch | 800x1340 panel, backlight, touch, multitouch, buttons. | User-confirmed on device |
+| 3 | Audio | Stereo speakers, mic, wired headset, audio after reboot. | Mic capture warning in dmesg, see journal |
+| 4 | Wi-Fi | 2.4 + 5 GHz connect, usable throughput, reconnect after reboot. | User-confirmed on device |
+| 5 | Bluetooth | Non-placeholder address, BLE + classic pairing, headset/keyboard. | hci0 init warning in dmesg, see journal |
+| 6 | Cellular | `ccmni` appears, `tb310xu-lte up` gets an IP, web page over mobile data. | Pass (auto-up, down/up, ping, HTTPS 200) |
+| 7 | Suspend / resume | Power-key suspend, wake, 20-cycle loop clean. | Not run in final validation |
+| 8 | Storage | `df -h /` fills userdata after first boot; SD card read/write. | Pass (48 GiB root, SD mounted and used) |
+| 9 | USB | Gadget enumerates RNDIS + ACM; OTG host keyboard/USB drive. | Pass RNDIS + SSH; OTG not re-run |
+| 10 | Cameras (raw) | Both sensors probe; rear/front raw V4L2 captures. | Earlier validation; camera stack not baked |
+| 11 | Cameras (app) | GNOME Snapshot lists both cameras and previews. | Build from `camera/build-camera.sh` |
+| 12 | Desktop apps | Firefox, Files, Text Editor, VLC, Settings, GNOME Software. | Installed; user-confirmed desktop |
+| 13 | Power / battery | Battery % and charging correct; 30-min load test survives. | Not run in final validation |
+| 14 | Stability | 5 clean reboots; `systemctl --failed` and `journalctl -p err` clean. | Pass failed-units=0; PAM/keyring noise remains |
+| 15 | Image hygiene | No Wi-Fi passwords, host keys, BT NVRAM or personal data in image. | Pass (offline + raw ext4 scan) |
 
 ## 0. Flash and first boot
 
-- [ ] Flash `boot_tb310xu_noble_avb.img` to `boot_a`.
-- [ ] Flash `ubuntu-24.04-noble-tb310xu.ext4` to `userdata`.
-- [ ] `fastboot reboot`; device boots to gdm3 (no orange-state warning, no red lines).
-- [ ] Login as `tb310xu` / `ubuntu` succeeds and GNOME desktop loads.
-- [ ] `df -h /` shows the full userdata partition (first-boot resize ran).
-- [ ] `id` shows `sudo video audio input plugdev netdev dialout bluetooth`.
-- [ ] `sudo -v` accepts `ubuntu`.
-- [ ] `systemctl --failed` is empty.
+- [x] Flash `boot_tb310xu_noble_avb.img` to `boot_a` (final image: device-side dd from initramfs; `fastboot flash boot_a` also works).
+- [x] Flash `ubuntu-24.04-noble-tb310xu.ext4` to `userdata` (final image: gzip stream from microSD to `/dev/mmcblk0p48`).
+- [x] Boot to gdm3 and GNOME desktop.
+- [x] Login as `tb310xu` / `ubuntu` succeeds (SSH verified, desktop user-confirmed).
+- [x] `df -h /` shows the full userdata partition (48G).
+- [x] `id` shows `sudo video audio input plugdev netdev dialout bluetooth`.
+- [x] `sudo -v` accepts `ubuntu`.
+- [x] `systemctl --failed` is empty (`zramswap.service` masked in the image build; `tb310xu-zram.service` owns zram0).
 
 ## 1. Boot, OS, suspend
 
@@ -64,7 +82,7 @@ Use this as the short list for the XDA post. Detailed steps are below.
 - [ ] Suspend with Power key (or `systemctl suspend`); screen off; wake with Power.
 - [ ] Suspend/resume 20 cycles with no crash or black screen.
 - [ ] RTC wake from suspend.
-- [ ] `zram0` swap active (2 GiB), `free -h` shows it.
+- [x] `zram0` swap active (2 GiB, LZ4, priority 100), `free -h` shows it; no zram dmesg errors.
 - [ ] Time/timezone survive a reboot; RTC reads correct time.
 - [ ] `systemctl status tb310xu-resize tb310xu-zram tb310xu-audio tb310xu-usb-gadget tb310xu-connsys tb310xu-bt-addr tb310xu-modem` all active.
 
@@ -103,12 +121,12 @@ Use this as the short list for the XDA post. Detailed steps are below.
 - [ ] Bluetooth survives suspend/resume.
 
 ### Cellular (MD1 / CCCI)
-- [ ] `ip -br link` shows `ccmni0` after boot.
-- [ ] `tb310xu-lte up` brings data up; `tb310xu-lte status` shows an IP.
-- [ ] `tb310xu-lte down` and `tb310xu-lte toggle` work.
-- [ ] Load a web page over mobile data only (Wi-Fi off).
+- [x] `ip -br link` shows `ccmni0` after boot.
+- [x] `tb310xu-lte.service` brings data up automatically; `tb310xu-lte status` shows an IP.
+- [x] `tb310xu-lte down` removes the default route, flushes the address and brings the link down (host-only, no `AT+CGACT`); `up` restores the cached state. Toggle was exercised in the earlier validation.
+- [x] `ping 1.1.1.1` and HTTPS `https://example.com` (200) over mobile data.
 - [ ] Wi-Fi wins the default route when both are up.
-- [ ] Modem recovers after suspend/resume and reboot.
+- [x] Modem recovers after reboot.
 - [ ] `tb310xu-modem.service` active; `/var/lib/tb310xu-md` seeded.
 - [ ] `mmcli -L` lists the modem (ModemManager present).
 - [n/a] Voice calls/SMS (no telephony stack).
@@ -118,12 +136,12 @@ Use this as the short list for the XDA post. Detailed steps are below.
 
 ## 5. Storage and USB
 
-- [ ] eMMC root mounts read-write; `df -h /` shows full userdata after first boot.
+- [x] eMMC root mounts read-write; `df -h /` shows full userdata after first boot (48G).
 - [ ] Flash the same image on another storage-size variant and confirm auto-expansion.
-- [ ] microSD detected (`/dev/mmcblk1*`), mounts, read/write.
+- [x] microSD detected (`/dev/mmcblk1p1`, 30G vfat), mounts and was used for the device-side flash.
 - [ ] USB OTG host: mouse, keyboard, hub, flash drive.
-- [ ] USB gadget: enumerates as RNDIS + ACM; host gets `172.16.42.100-120`.
-- [ ] `ssh tb310xu@172.16.42.1` works (password `ubuntu`).
+- [x] USB gadget: enumerates as RNDIS + ACM; host gets `172.16.42.100-120`.
+- [x] `ssh tb310xu@172.16.42.1` works (password `ubuntu`).
 - [ ] ACM serial (`/dev/ttyGS0` / host `/dev/ttyACM0`) gives a shell.
 - [ ] GNOME sidebar hides internal eMMC partitions, shows only Ubuntu/SD/OTG.
 
@@ -206,14 +224,15 @@ grep -i '^PermitRootLogin' /etc/ssh/sshd_config            # expect "no"
 stat -c '%U:%G' / /var /etc                                # expect root:root
 ```
 
-- [ ] No Wi-Fi passwords or NetworkManager connection profiles.
-- [ ] No SSH host keys (fresh keys generated by `tb310xu-ssh-hostkeys.service`).
-- [ ] No `bt_nvram.bin` (pulled from `nvdata` by `tb310xu-bt-addr.sh`).
-- [ ] No IMEI/IMSI/MAC dumps or other device-unique secrets.
-- [ ] No personal files, browser profiles, or shell history.
-- [ ] `root` locked; `PermitRootLogin no`.
-- [ ] `/`, `/var`, `/etc` owned by `root:root`.
-- [ ] Only `tb310xu`/`ubuntu` default credentials documented for the community image.
+- [x] No Wi-Fi passwords or NetworkManager connection profiles (empty `system-connections/`).
+- [x] No SSH host keys in the image (fresh keys generated by `tb310xu-ssh-hostkeys.service`).
+- [x] No `bt_nvram.bin` (pulled from `nvdata` by `tb310xu-bt-addr.sh`).
+- [x] No IMEI/IMSI/MAC dumps or other device-unique secrets.
+- [x] No personal files, browser profiles, shell history, build logs or host paths; raw 8 GiB ext4 scan for `windowskey02` is empty.
+- [x] `root` locked (`!*`); `PermitRootLogin no`; password login for `tb310xu`.
+- [x] `/`, `/var`, `/etc` owned by `root:root`; `/home/tb310xu` owned by `1000:1000` (`tb310xu`).
+- [x] Only `tb310xu`/`ubuntu` default credentials documented for the community image.
+- [x] All nine extracted firmware files present under `/usr/lib/firmware`, including the tested 75348-byte focaltech blob (SHA256 `b2caa28a...f165b3`).
 
 ## 11. Known limitations / state in the post
 
@@ -230,7 +249,7 @@ stat -c '%U:%G' / /var /etc                                # expect root:root
 - [x] libcamera source/patch set and build script published under LGPL (`camera/patches/`, `camera/build-camera.sh`).
 - [x] Rootfs build script, services and userspace tools published with licenses: <https://github.com/windowskey02/tb310xu-ubuntu>.
 - [x] Vendor firmware not redistributed; extraction instructions provided (`extract-firmware.sh`, `GPL_COMPLIANCE.md`).
-- [ ] No device-unique secrets in image or repo (section 10).
+- [x] No device-unique secrets in image or repo (section 10).
 - [ ] XDA post links both repos, lists known issues/test status, warns about unlock/data loss.
 
 ## Useful commands

@@ -40,7 +40,8 @@ configuration and SSH host keys are created at boot from the device itself.
   bq25890/SC89890H charging.
 - Desktop: GNOME, Firefox (Mozilla apt repo), Files, Text Editor, VLC, Image
   Viewer, Document Viewer, Archive Manager, Settings, GNOME Software.
-- zram: 2 GiB LZ4 swap enabled by `tb310xu-zram.service`.
+- zram: 2 GiB LZ4 swap enabled by `tb310xu-zram.service` (the kernel has zram
+  built in, so the distro `zramswap.service` is masked by the build).
 
 The camera drivers and raw V4L2 capture work, but the patched libcamera 0.7.0
 and PipeWire camera plugin are not baked into the default image. Sources,

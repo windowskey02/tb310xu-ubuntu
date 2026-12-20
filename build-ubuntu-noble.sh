@@ -182,6 +182,9 @@ dconf update || true
 # Skip slow network wait-online during boot
 systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
 systemctl mask systemd-networkd-wait-online.service 2>/dev/null || true
+# zram-tools' zramswap.service modprobes zram even though our kernel has it
+# built in; tb310xu-zram.service owns zram0, so mask the duplicate unit.
+systemctl mask zramswap.service 2>/dev/null || true
 # Fast clean journal limit
 mkdir -p /etc/systemd/journald.conf.d
 printf '[Journal]\nSystemMaxUse=64M\n' > /etc/systemd/journald.conf.d/size.conf
