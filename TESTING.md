@@ -12,9 +12,13 @@ Access: tablet screen (gdm3 login), or SSH at `172.16.42.1` over USB gadget
 - Boot image: `boot_tb310xu_noble_avb.img`
   (`sha256 5a4746ce0786ce2d8df9b540ef53eb2d93afcfa97b58254f5946149476a6dd2a`)
 - Rootfs: `ubuntu-24.04-noble-tb310xu.ext4`
-  (`sha256 68b777447bf3444dc291e410178c55e0a0df344742a5256891da5415640aed9d`)
+  (`sha256 68b777447bf3444dc291e410178c55e0a0df344742a5256891da5415640aed9d`,
+  gzip `7445e313063d3b6509381ddd98d4918c2835f6d2edd29cc73f0dc129d623b56f`)
 - Flashed on the tablet with a device-side flash initramfs from the microSD
-  card (boot_a and userdata), then booted and exercised over SSH.
+  card (boot_a and userdata), then booted and exercised over SSH. The flashed
+  rootfs was the immediately preceding build of the same tree; the final
+  artifact adds the `zramswap.service` mask (also applied on the tablet) and
+  the removal of build-only logs, with no other content difference.
 - Verified on the final boot: Ubuntu 24.04 rootfs on `/dev/mmcblk0p48`
   resized to 48 GiB, gdm3 and the GNOME extension ACTIVE, zram0 2 GiB LZ4
   swap active with no zram dmesg errors, `systemctl --failed` empty, LTE
